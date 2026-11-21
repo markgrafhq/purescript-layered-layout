@@ -10,6 +10,7 @@ import Test.ComponentLayoutSpec (componentLayoutSpec)
 import Test.NodeLayeringSpec (nodeLayeringSpec)
 import Test.NodeOrderingSpec (nodeOrderingSpec)
 import Test.NodePlacementSpec (nodePlacementSpec)
+import Test.UsageSpec (usageSpec)
 import Test.Spec.Reporter.Console (consoleReporter)
 import Test.Spec.Runner (runSpec)
 
@@ -21,3 +22,4 @@ main = launchAff_ $ runSpec [ consoleReporter ] do
   nodeLayeringSpec
   nodeOrderingSpec
   nodePlacementSpec
+  usageSpec

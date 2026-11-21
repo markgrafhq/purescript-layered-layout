@@ -4,6 +4,117 @@ PureScript layered-graph layout engine based on ELK algorithms.
 
 Includes cycle removal, layer assignment, crossing minimization, coordinate assignment, port distribution, orthogonal routing, hyperedge routing, network-simplex compaction, and layout quality metrics.
 
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="Architecture diagram with shapes, edge labels and a feedback edge" width="49%">
+  <img src="docs/images/state-machine.svg" alt="State machine with cycles and a self-loop" width="40%">
+</p>
+<p align="center">
+  <img src="docs/images/dependencies.svg" alt="Dependency DAG with crossing minimisation and line jumps" width="49%">
+  <img src="docs/images/ports.svg" alt="Signal graph with ports on several sides and hyperedges" width="49%">
+</p>
+
+These are real `layout` output, drawn by the [SVG example](#svg-example).
+
+## PureScript
+
+```sh
+spago install layered-layout
+```
+
+Describe your graph, pick a config, call `layout`:
+
+```purescript
+import Data.Map as M
+import Data.Maybe (Maybe(..))
+import Data.Tuple.Nested ((/\))
+import LayeredLayout (Config, defaultConfig, layout)
+import LayeredLayout.EdgeLabels (LabelPlacement(..))
+import LayeredLayout.Graph (EdgeId(..), Graph, Label(..), NodeId(..), Shape(..))
+import LayeredLayout.Grid (GridSize(..))
+import LayeredLayout.Result (LayoutResult)
+
+result :: LayoutResult
+result = layout config graph
+
+graph :: Graph
+graph =
+  { nodes: [ box "source" (8.0 /\ 4.0) Cylinder, box "target" (6.0 /\ 3.0) Rectangle ]
+  , edges: [ { id: EdgeId "connection", from: endpoint "source", to: endpoint "target", label: Just (Label "reads") } ]
+  , constraints: []
+  }
+  where
+  box id size shape = { id: NodeId id, size: GridSize size, ports: [], label: Just id, shape }
+  endpoint id = { node: NodeId id, port: Nothing }
+
+config :: Config
+config = defaultConfig
+  { layerGap = 3
+  , edgeLabels = M.singleton (EdgeId "connection") { size: GridSize (5.0 /\ 2.0), placement: Center }
+  }
+```
+
+`layout` is pure and deterministic. You get back:
+
+- `nodes`: top-left `position`, `size`, `layer` and `order` per node, in coarse units.
+- `edges`: orthogonal `segments`, `bends` and line `jumps` per edge, in fine units.
+- `edgeLabels`: where each measured label ended up, in fine units.
+- `boundingBox` (coarse) and `metrics` (crossings, bends, overlaps, …).
+
+One coarse unit is `scaleFactor` (4) fine units, exported from
+`LayeredLayout.EdgeRouting`. Multiply coarse values by it before drawing
+everything in one space. `gridX`, `gridY`, `sizeW` and `sizeH` from
+`LayeredLayout.Grid` pull the numbers out of positions and sizes.
+
+The engine doesn't measure text, so give each node the size of the box you're
+going to draw, and give each labelled edge a measured `edgeLabels` entry if the
+label should reserve space. Ports (`{ id: PortId "out", side: South, offset: 3, label: Nothing }`)
+pin edges to a side of a node; reference them with `port: Just (PortId "out")`.
+Constraints (`SameLayer`, `OrderConstraint`, `LayerConstraint`, `AlignGroup`,
+`RelativePosition`) live in `LayeredLayout.Graph`.
+
+### Re-running only part of the pipeline
+
+If you're laying out the same graph over and over (say, while someone drags
+nodes around), keep the pipeline from `full` and rerun just the phases that
+changed:
+
+```purescript
+output = full config graph            -- { pipeline, result }
+moved = fromRouting config graph output.pipeline
+```
+
+| Something changed…                    | Rerun with    |
+| ------------------------------------- | ------------- |
+| a node's position, same order         | `fromRouting` |
+| a node's size, or a constraint        | `fromCoords`  |
+| node order within a layer             | `fromCrossMin`|
+| a node moved to another layer         | `fromDummies` |
+| edges, nodes or ports added/removed   | `full`        |
+
+Changing `edgeLabels` or `nodeVisualMargins` falls back to `full` automatically.
+
+### SVG example
+
+[`examples/svg`](examples/svg) is a small PureScript renderer that turns
+`layout` results into the SVGs at the top of this README:
+
+```sh
+spago run -p layered-layout-svg-example   # writes docs/images/*.svg
+spago test -p layered-layout-svg-example
+```
+
+It's a good place to crib from when you write your own renderer:
+
+- [`Graphs.purs`](examples/svg/src/Demo/Graphs.purs) builds the demo graphs and
+  measures edge labels before layout.
+- [`Svg.purs`](examples/svg/src/Demo/Svg.purs) converts coarse and fine units to
+  pixels and draws nodes, ports, labels and edges.
+- [`Route.purs`](examples/svg/src/Demo/Route.purs) turns orthogonal segments into
+  a path with rounded bends and hops at line jumps.
+- [`Outline.purs`](examples/svg/src/Demo/Outline.purs) stretches route ends to
+  the painted shape. Routes end at a node's bounding box, so pills, diamonds,
+  clouds and cylinders need this to look attached.
+
 ## JavaScript and TypeScript
 
 ```sh
@@ -221,9 +332,6 @@ rebuilds the package before creating a tarball. Releases must stay on `0.0.x`;
 publish with `npm publish --access public` after checking the packed artifact.
 The npm version in `package.json` is independent of the PureScript registry
 version in `spago.yaml`.
-
-PureScript consumers can continue to use `spago build`; their public entry
-point is `LayeredLayout.layout`.
 
 ## Measured edge labels
 

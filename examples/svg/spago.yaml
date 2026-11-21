@@ -1,0 +1,24 @@
+package:
+  name: layered-layout-svg-example
+  dependencies:
+    - arrays
+    - console
+    - control
+    - effect
+    - foldable-traversable
+    - layered-layout
+    - maybe
+    - node-buffer
+    - node-fs
+    - numbers
+    - ordered-collections
+    - prelude
+    - strings
+    - tuples
+  run:
+    main: Demo.Main
+  test:
+    main: Test.Demo.Main
+    dependencies:
+      - aff
+      - spec
