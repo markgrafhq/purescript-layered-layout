@@ -28,6 +28,7 @@ import Prelude
 
 import Data.Array as A
 import Data.Foldable (foldl)
+import Data.List as L
 import Data.Map (Map)
 import Data.Map as M
 import Data.Maybe (Maybe(..), fromMaybe)
@@ -166,11 +167,10 @@ removeSubtrees nodes edges = do
           if nDeg == 1 && not (S.member neighbour st'.removedNodes) then drain (st' { queue = st'.queue <> [ neighbour ] })
           else drain st'
 
+  incident = incidentEdges edges
   findIncidentEdge leaf st = A.find
-    ( \e -> not (S.member e.eid st.removedEdges)
-        && (e.src == leaf || e.tgt == leaf)
-    )
-    edges
+    (\e -> not (S.member e.eid st.removedEdges))
+    (edgesAt incident leaf)
 
 reattachSubtrees
   :: forall n
@@ -370,30 +370,45 @@ postorderDFS edges node st0 = do
 
 cutvalues :: forall n. Ord n => Array n -> Array (NEdge n) -> NSState n -> NSState n
 cutvalues nodes edges st0 = do
-  let unknownInit = nodes <#> \n -> n /\ incidentTreeEdges edges st0 n
+  let incident = incidentEdges edges
+  let unknownInit = nodes <#> \n -> n /\ incidentTreeEdges incident st0 n
   let initSt = { unknown: M.fromFoldable unknownInit, cutvalue: M.empty :: Map Int Number }
   let leafs = A.filter (\n -> A.length (fromMaybe [] (M.lookup n initSt.unknown)) == 1) nodes
-  let final = foldl (drainLeaf edges) initSt leafs
+  let final = foldl (drainLeaf incident) initSt leafs
   st0 { cutvalue = final.cutvalue }
 
-incidentTreeEdges :: forall n. Ord n => Array (NEdge n) -> NSState n -> n -> Array (NEdge n)
-incidentTreeEdges edges st node = A.filter
-  (\e -> S.member e.eid st.treeEdge && (e.src == node || e.tgt == node))
-  edges
+incidentTreeEdges :: forall n. Ord n => Map n (Array (NEdge n)) -> NSState n -> n -> Array (NEdge n)
+incidentTreeEdges incident st node = A.filter
+  (\e -> S.member e.eid st.treeEdge)
+  (edgesAt incident node)
+
+-- | Each node's edges in their order in `edges`, a self-loop listed once.
+-- | Looking edges up here instead of scanning every edge for each node keeps
+-- | cut values linear in the edge count.
+incidentEdges :: forall n. Ord n => Array (NEdge n) -> Map n (Array (NEdge n))
+incidentEdges edges = map (A.reverse <<< A.fromFoldable) (foldl addEdge M.empty edges)
+  where
+  addEdge m e
+    | e.src == e.tgt = prepend e.src e m
+    | otherwise = prepend e.tgt e (prepend e.src e m)
+  prepend node e = M.alter (Just <<< L.Cons e <<< fromMaybe L.Nil) node
+
+edgesAt :: forall n. Ord n => Map n (Array (NEdge n)) -> n -> Array (NEdge n)
+edgesAt incident node = fromMaybe [] (M.lookup node incident)
 
 drainLeaf
   :: forall n
    . Ord n
-  => Array (NEdge n)
+  => Map n (Array (NEdge n))
   -> { unknown :: Map n (Array (NEdge n)), cutvalue :: Map Int Number }
   -> n
   -> { unknown :: Map n (Array (NEdge n)), cutvalue :: Map Int Number }
-drainLeaf edges acc startNode = go acc startNode
+drainLeaf incident acc startNode = go acc startNode
   where
   go st node = case fromMaybe [] (M.lookup node st.unknown) of
     [ toDetermine ] -> do
       let other = if toDetermine.src == node then toDetermine.tgt else toDetermine.src
-      let value = computeCutvalue edges st node toDetermine
+      let value = computeCutvalue incident st node toDetermine
       let unknown' = removeFrom node toDetermine (removeFrom other toDetermine st.unknown)
       let cutvalue' = M.insert toDetermine.eid value st.cutvalue
       go { unknown: unknown', cutvalue: cutvalue' } other
@@ -406,14 +421,14 @@ drainLeaf edges acc startNode = go acc startNode
 computeCutvalue
   :: forall n
    . Ord n
-  => Array (NEdge n)
+  => Map n (Array (NEdge n))
   -> { unknown :: Map n (Array (NEdge n)), cutvalue :: Map Int Number }
   -> n
   -> NEdge n
   -> Number
-computeCutvalue edges st node toDetermine = foldl accumulate toDetermine.weight connected
+computeCutvalue incident st node toDetermine = foldl accumulate toDetermine.weight connected
   where
-  connected = A.filter (\e -> e.eid /= toDetermine.eid && (e.src == node || e.tgt == node)) edges
+  connected = A.filter (\e -> e.eid /= toDetermine.eid) (edgesAt incident node)
   source = toDetermine.src
   target = toDetermine.tgt
 
