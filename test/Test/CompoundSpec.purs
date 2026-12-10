@@ -22,7 +22,7 @@ import Data.Newtype (un)
 import Data.Number as Number
 import Data.Tuple.Nested (type (/\), (/\))
 import LayeredLayout (defaultConfig)
-import LayeredLayout.Compound (CompoundGraph, layoutCompound)
+import LayeredLayout.Compound (CompoundGraph, ContentAlignment(..), defaultCompound, layoutCompound)
 import LayeredLayout.Graph (Edge, EdgeId(..), Node, NodeId(..), Shape(..))
 import LayeredLayout.Grid (GridPos, GridSize(..), gridX, gridY, sizeH, sizeW)
 import LayeredLayout.Result (LayoutResult)
@@ -31,6 +31,15 @@ import Test.Spec.Assertions (shouldEqual)
 
 compoundSpec :: Spec Unit
 compoundSpec = describe "Compound layout" do
+  it "keeps a compound at its minimum size with its inside centred across it" do
+    let graph = (compoundGraph [ leaf "a", compound "box", leaf "b" ] [ edge "ab" "a" "b" ] [ "b" /\ "box" ]) { compounds = M.singleton (NodeId "box") (defaultCompound { minimumSize = { width: 200.0, height: 0.0 }, alignment = ContentCentre }) }
+    let laid = layoutCompound defaultConfig graph
+    let box = A.find (\node -> node.node == NodeId "box") laid.nodes
+    let held = A.find (\node -> node.node == NodeId "b") laid.nodes
+    (box <#> \node -> 4.0 * sizeW node.size) `shouldEqual` Just 200.0
+    ((\outer inner -> 4.0 * (gridX inner.position - gridX outer.position)) <$> box <*> held) `shouldEqual` Just 80.0
+    (A.find (\path -> path.edge == EdgeId "ab") laid.edges >>= A.last <<< _.segments <#> gridX <<< _.end) `shouldEqual` ((\inner -> 4.0 * gridX inner.position + 20.0) <$> held)
+
   describe "matches ELK Layered laying out compound nodes with their children" do
     for_ parityCases \parity -> it parity.name do
       offsFromElk (geometry (layoutCompound defaultConfig parity.graph)) parity.elk `shouldEqual` []
@@ -87,7 +96,7 @@ compoundGraph :: Array Node -> Array Edge -> Array (String /\ String) -> Compoun
 compoundGraph nodes edges held =
   { graph: { nodes, edges, constraints: [] }
   , parents: M.fromFoldable (held <#> \(child /\ parent) -> NodeId child /\ NodeId parent)
-  , padding: M.empty
+  , compounds: M.empty
   }
 
 parityCases :: Array Parity

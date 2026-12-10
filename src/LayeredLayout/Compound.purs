@@ -16,7 +16,10 @@
 -- | ELK's default mergeHierarchyEdges.
 module LayeredLayout.Compound
   ( CompoundGraph
+  , Compound
+  , ContentAlignment(..)
   , Padding
+  , defaultCompound
   , defaultPadding
   , layoutCompound
   ) where
@@ -49,14 +52,32 @@ type Padding = { top :: Number, right :: Number, bottom :: Number, left :: Numbe
 
 -- | Every node at every depth and every edge, wherever its ends sit. A node
 -- | listed in `parents` sits inside that compound node; the others sit at the
--- | top level. A compound without padding of its own gets `defaultPadding`.
+-- | top level. A compound without options of its own gets `defaultCompound`.
 type CompoundGraph =
   { graph :: Graph
   , parents :: Map NodeId NodeId
-  , padding :: Map NodeId Padding
+  , compounds :: Map NodeId Compound
   }
 
--- | ELK's default padding of 12 on every side.
+-- | How a compound wraps its inside: the padding around it, the size it
+-- | keeps however small its inside (fine units), and where a narrower inside
+-- | sits across it. Insides always sit at the top.
+type Compound =
+  { padding :: Padding
+  , minimumSize :: { width :: Number, height :: Number }
+  , alignment :: ContentAlignment
+  }
+
+-- | ELK's contentAlignment across the compound.
+data ContentAlignment = ContentLeft | ContentCentre | ContentRight
+
+derive instance Eq ContentAlignment
+
+-- | ELK's defaults: padding 12 on every side, no minimum size, contents at
+-- | the top left.
+defaultCompound :: Compound
+defaultCompound = { padding: defaultPadding, minimumSize: { width: 0.0, height: 0.0 }, alignment: ContentLeft }
+
 defaultPadding :: Padding
 defaultPadding = { top: 12.0, right: 12.0, bottom: 12.0, left: 12.0 }
 
@@ -82,7 +103,7 @@ derive instance Ord Level
 type Hierarchy =
   { graph :: Graph
   , parents :: Map NodeId NodeId
-  , padding :: Map NodeId Padding
+  , options :: Map NodeId Compound
   , compounds :: S.Set NodeId
   , edgeOrder :: Map EdgeId Int
   }
@@ -91,7 +112,7 @@ hierarchyOf :: CompoundGraph -> Hierarchy
 hierarchyOf compound =
   { graph: compound.graph
   , parents: compound.parents
-  , padding: compound.padding
+  , options: compound.compounds
   , compounds: S.fromFoldable (M.values compound.parents)
   , edgeOrder: M.fromFoldable (A.mapWithIndex (\index edge -> edge.id /\ index) compound.graph.edges)
   }
@@ -112,8 +133,11 @@ holds hierarchy ancestor node = case M.lookup node hierarchy.parents of
 childrenOf :: Hierarchy -> Level -> Array Node
 childrenOf hierarchy level = A.filter (\node -> levelOf hierarchy node.id == level) hierarchy.graph.nodes
 
+optionsOf :: Hierarchy -> NodeId -> Compound
+optionsOf hierarchy node = fromMaybe defaultCompound (M.lookup node hierarchy.options)
+
 paddingOf :: Hierarchy -> NodeId -> Padding
-paddingOf hierarchy node = fromMaybe defaultPadding (M.lookup node hierarchy.padding)
+paddingOf hierarchy node = (optionsOf hierarchy node).padding
 
 -- | Every compound's inside before the graph holding the compound, the top
 -- | level last (ElkLayered.collectAllGraphsBottomUp).
@@ -474,11 +498,32 @@ placeLevels cfg hierarchy split = foldl place { levels: M.empty, shapes: M.empty
     let config = cfg { nodeVisualMargins = margins, edgeLabels = levelLabels cfg hierarchy split graph, greedySwitch = NoGreedySwitch }
     let result = (fullConnected (mkRandom 1.0) config graph).result
     let content = contentBox margins result
-    { levels: M.insert level { result, origin: { x: content.x, y: content.y } } placed.levels
-    , shapes: case level of
-        Top -> placed.shapes
-        Inside compound -> M.insert compound (shapeOf hierarchy split compound content result) placed.shapes
-    }
+    case level of
+      Top ->
+        { levels: M.insert level { result, origin: { x: content.x, y: content.y } } placed.levels
+        , shapes: placed.shapes
+        }
+      Inside compound -> do
+        let wrapped = wrap (optionsOf hierarchy compound) content
+        { levels: M.insert level { result, origin: wrapped.origin } placed.levels
+        , shapes: M.insert compound (shapeOf hierarchy split compound wrapped result) placed.shapes
+        }
+
+-- | HierarchicalNodeResizingProcessor.resizeGraph: the compound is its inside
+-- | plus its padding, at least its minimum size; a narrower inside moves
+-- | across by the compound's content alignment.
+type Wrapped = { size :: { width :: Number, height :: Number }, origin :: { x :: Number, y :: Number } }
+
+wrap :: Compound -> { x :: Number, y :: Number, w :: Number, h :: Number } -> Wrapped
+wrap options content = { size: { width, height }, origin: { x: content.x - shift, y: content.y } }
+  where
+  natural = content.w + options.padding.left + options.padding.right
+  width = max natural options.minimumSize.width
+  height = max (content.h + options.padding.top + options.padding.bottom) options.minimumSize.height
+  shift = case options.alignment of
+    ContentLeft -> 0.0
+    ContentCentre -> (width - natural) / 2.0
+    ContentRight -> width - natural
 
 -- | The graph of one level: its own nodes, compounds at the size of their
 -- | insides, the dummies of its compound's ports, and the edges and edge
@@ -609,11 +654,11 @@ contentBox margins result = case A.uncons (result.nodes <#> box) of
 noMargin :: Margin
 noMargin = { top: 0.0, right: 0.0, bottom: 0.0, left: 0.0 }
 
--- | HierarchicalNodeResizingProcessor: the compound is its inside plus its
--- | padding, with a port where each of its dummies ended up.
-shapeOf :: Hierarchy -> Split -> NodeId -> { x :: Number, y :: Number, w :: Number, h :: Number } -> LayoutResult -> Exterior
-shapeOf hierarchy split compound content result =
-  { size: GridSize (coarse (content.w + padding.left + padding.right) /\ coarse (content.h + padding.top + padding.bottom))
+-- | graphLayoutToNode: the compound at its wrapped size, with a port where
+-- | each of its dummies ended up.
+shapeOf :: Hierarchy -> Split -> NodeId -> Wrapped -> LayoutResult -> Exterior
+shapeOf hierarchy split compound wrapped result =
+  { size: GridSize (coarse wrapped.size.width /\ coarse wrapped.size.height)
   , ports: A.mapMaybe portOf dummies
   , margin: noMargin
       { top = foldl max 0.0 (map _.borderOffset (A.filter (\d -> d.flow == Inward) dummies))
@@ -628,7 +673,7 @@ shapeOf hierarchy split compound content result =
     , side: case dummy.flow of
         Inward -> North
         Outward -> South
-    , offset: coarse (fine (gridX placement.position) + fine (sizeW placement.size) / 2.0 - content.x + padding.left)
+    , offset: coarse (fine (gridX placement.position) + fine (sizeW placement.size) / 2.0 - wrapped.origin.x + padding.left)
     , label: Nothing
     }
 
