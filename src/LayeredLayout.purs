@@ -6,6 +6,7 @@ module LayeredLayout
   , ComponentCache
   , LayoutOutput
   , full
+  , fullConnected
   , fromDummies
   , fromCrossMin
   , fromCoords
@@ -50,6 +51,7 @@ type Config =
   , iterations :: Int
   , maxGapCount :: Int
   , layerer :: LayerAssignment.LayererStrategy
+  , greedySwitch :: CrossingMin.GreedySwitch
   , cycleBreaker :: CycleRemoval.CycleStrategy
   -- Run post-routing compaction along the layer-growth axis while
   -- preserving node, label, and edge clearances.
@@ -75,6 +77,7 @@ defaultConfig =
   -- length and Greedy reverses fewer edges than DFS. Both produce
   -- noticeably more compact layouts on non-trivial graphs.
   , layerer: LayerAssignment.NetworkSimplex
+  , greedySwitch: CrossingMin.TwoSidedGreedySwitch
   , cycleBreaker: CycleRemoval.Greedy
   , compactPostRouting: true
   , compactionSpacings: defaultBetweenLayersSpacings
@@ -135,6 +138,9 @@ full cfg graph = case Components.partition graph of
     in
       { random: output.pipeline.routedRandom, outputs: A.snoc state.outputs output }
 
+-- | The full pipeline on the graph as one whole, its connected components not
+-- | laid out apart. Compound layout lays every graph out this way, as ELK's
+-- | doCompoundLayout skips connected components processing.
 fullConnected :: Random -> Config -> Graph -> LayoutOutput
 fullConnected initialRandom cfg graph = fromDummies cfg graph pipeline
   where
@@ -175,6 +181,7 @@ fromCrossMin cfg graph pipeline = fromCoords cfg graph pipeline'
     pipeline.labels.dummies
   minimized = CrossingMin.minimize
     { iterations: cfg.iterations
+    , greedySwitch: cfg.greedySwitch
     , constraints: graph.constraints
     , modelOrder
     , ports: M.fromFoldable ((graph.nodes <> (pipeline.portDummies.dummies <#> _.node)) <#> \n -> n.id /\ n.ports)

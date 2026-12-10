@@ -105,6 +105,7 @@ toConfig input = do
     , iterations: fromMaybe defaults.iterations input.iterations
     , maxGapCount: fromMaybe defaults.maxGapCount input.maxGapCount
     , layerer
+    , greedySwitch: defaults.greedySwitch
     , cycleBreaker
     , compactPostRouting: fromMaybe defaults.compactPostRouting input.compactPostRouting
     , compactionSpacings: fromMaybe defaults.compactionSpacings input.compactionSpacings

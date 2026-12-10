@@ -28,7 +28,7 @@ import Data.Int as Int
 import Data.List (List(..))
 import Data.Map (Map)
 import Data.Map as M
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Newtype (class Newtype)
 import Data.Set as S
 import Data.Tuple.Nested (type (/\), (/\))
@@ -38,7 +38,7 @@ import LayeredLayout.Graph (Alignment(..), Axis(..), Constraints(..), Edge, Edge
 import LayeredLayout.PortDistribution (EdgePortOffsets, offsetFor)
 import LayeredLayout.PortDummies (isPortDummy)
 import LayeredLayout.Grid (GridPos(..), GridSize(..), gridX, gridY, sizeH, sizeW)
-import LayeredLayout.DummyNodes (isDummy, isLabelDummy)
+import LayeredLayout.DummyNodes (isDummy, isExternalLayer, isExternalPort, isLabelDummy)
 import LayeredLayout.Result (NodePlacement)
 import LayeredLayout.JavaRandom (Random)
 
@@ -169,7 +169,8 @@ assign random cfg constraints layers sizeMap nodeMargins portMap edges chains po
   where
   fine = assignFine cfg layers sizeMap nodeMargins portMap edges portOffsets
   layerHeights = layers <#> \layer ->
-    foldl (\h nid -> max h (sizeH (fromMaybe (GridSize (1.0 /\ 1.0)) (M.lookup nid sizeMap)))) 1.0 layer
+    if isExternalLayer layer then 0.0
+    else foldl (\h nid -> max h (sizeH (fromMaybe (GridSize (1.0 /\ 1.0)) (M.lookup nid sizeMap)))) 1.0 layer
   depthOffsets = placeWithinLayers layers layerHeights sizeMap nodeMargins edges
   -- ELK's `OrthogonalEdgeRouter.process` walks layers and asks
   -- `OrthogonalRoutingGenerator.routeEdges` for the slot count per gap,
@@ -329,13 +330,16 @@ computeLayerGaps random cfg layers portMap edges chains portOffsets provisionalF
   planned = assignSlots random assignments provisional
   slots = slotCountByGap planned.slots
 
+  -- A separate layer of external port dummies keeps no node spacing from its
+  -- neighbour: straight edges cross no gap at all, routed ones only their
+  -- slots.
   gapWidth gapIdx = case M.lookup gapIdx slots of
-    Just n | n > 0 ->
-      max baseGap
-        ( 2.0 * edgeNodeBetweenLayers
-            + Int.toNumber (n - 1) * edgeEdgeBetweenLayers
-        )
+    Just n | n > 0 && externalGap gapIdx -> routingWidth n
+    Just n | n > 0 -> max baseGap (routingWidth n)
+    _ | externalGap gapIdx -> 0.0
     _ -> baseGap
+  routingWidth n = 2.0 * edgeNodeBetweenLayers + Int.toNumber (n - 1) * edgeEdgeBetweenLayers
+  externalGap gapIdx = A.any (maybe false isExternalLayer <<< A.index layers) [ gapIdx, gapIdx + 1 ]
 
 cumulativeYWithGaps :: Array Number -> Array Number -> Array Number
 cumulativeYWithGaps gaps heights = A.mapWithIndex layerY heights
@@ -829,9 +833,13 @@ horizontalCompactionDiag cfg ni layers sizeMap portMap edgeIndex portOffsets inn
   edgeNodeSpacing = 10.0
   edgeEdgeSpacing = 10.0
   labelNodeSpacing = 5.0
+  -- ELK's portPort, edgeNode and edgeEdge spacings an external port dummy
+  -- keeps from external ports, nodes and long edges are all 10.
+  externalPortSpacing = 10.0
 
   spacingBetween :: NodeId -> NodeId -> Number
   spacingBetween a b
+    | isExternalPort a || isExternalPort b = externalPortSpacing
     | isPortDummy a && isLabelDummy b || isLabelDummy a && isPortDummy b = labelNodeSpacing
     | isPortDummy a && isPortDummy b = edgeEdgeSpacing
     | isPortDummy a || isPortDummy b = edgeNodeSpacing

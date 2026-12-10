@@ -4,6 +4,7 @@
 -- LayerSweepCrossingMinimizer and two-sided GreedySwitchHeuristic.
 module LayeredLayout.CrossingMin
   ( minimize
+  , GreedySwitch(..)
   , countCrossings
   , countAllCrossings
   ) where
@@ -31,8 +32,16 @@ import LayeredLayout.JavaRandom as JR
 import LayeredLayout.PortDistribution (PortOrder)
 import LayeredLayout.PortDummies as PortDummies
 
+-- | Whether ELK's two-sided greedy switch runs after the layer sweeps. ELK
+-- | runs it on flat graphs; hierarchical layouts leave it off by default
+-- | (greedySwitchHierarchical.type = OFF).
+data GreedySwitch = TwoSidedGreedySwitch | NoGreedySwitch
+
+derive instance Eq GreedySwitch
+
 type Config =
   { iterations :: Int
+  , greedySwitch :: GreedySwitch
   , constraints :: Array Constraints
   , modelOrder :: Map NodeId Int
   , ports :: Map NodeId (Array Port)
@@ -132,7 +141,7 @@ minimize cfg layers edges =
     in
       current { layout = fromMaybe current.layout (A.updateAt index ordered current.layout) } /\ r
   originalCount = A.length (A.filter (\n -> not (isDummy n || isLabelDummy n || M.member n northSouth.dummies)) (A.concat layers))
-  greedyActive = active && originalCount < 40
+  greedyActive = active && cfg.greedySwitch == TwoSidedGreedySwitch && originalCount < 40
   _ /\ afterGreedySeed = JR.nextLongBI trials.random
   greedyForward /\ afterGreedyDirection = JR.nextBoolean afterGreedySeed
   final = if not active then initial else if greedyActive then greedy constraints northSouth cfg.ports edges greedyForward trials.best else trials.best

@@ -29,7 +29,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
     let
       edges = [ edge "e0" "a" "d", edge "e1" "a" "b", edge "e2" "c" "d" ]
       result = CrossingMin.minimize
-        { iterations: 8, constraints: [], modelOrder: model [ "a", "b", "c", "d" ], ports: M.empty, chains: [], random: JR.mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty }
+        { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 8, constraints: [], modelOrder: model [ "a", "b", "c", "d" ], ports: M.empty, chains: [], random: JR.mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty }
         (map (map NodeId) [ [ "a", "c" ], [ "b", "d" ] ])
         edges
       offsets = distributePorts result.portOrder result.layout edges
@@ -46,7 +46,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
       indices = M.fromFoldable (A.concat (A.mapWithIndex (\i ns -> map (\n -> n /\ i) ns) layers))
       split = insertDummies indices edges layers
       result = CrossingMin.minimize
-        { iterations: 8, constraints: [], modelOrder: model [ "a", "b", "c", "d", "e" ], ports: M.empty, chains: split.chains, random: JR.mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty }
+        { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 8, constraints: [], modelOrder: model [ "a", "b", "c", "d", "e" ], ports: M.empty, chains: split.chains, random: JR.mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty }
         split.layers
         split.edges
     result.layout `shouldEqual` map (map NodeId)
@@ -71,7 +71,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
       indices = M.fromFoldable (A.concat (A.mapWithIndex (\i ns -> map (\n -> n /\ i) ns) layers))
       split = insertDummies indices edges layers
       result = CrossingMin.minimize
-        { iterations: 8
+        { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 8
         , constraints: []
         , modelOrder: model [ "a", "b", "c", "d", "e", "f", "g", "h" ]
         , ports: M.empty
@@ -92,7 +92,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
       indices = M.fromFoldable (A.concat (A.mapWithIndex (\i ns -> map (\n -> n /\ i) ns) layers))
       split = insertDummies indices edges layers
       result = CrossingMin.minimize
-        { iterations: 8
+        { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 8
         , constraints: []
         , modelOrder: model [ "a", "b", "c", "d" ]
         , ports: M.empty
@@ -112,7 +112,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
       edges = [ first { from { port = Just (PortId "shared") } }, second { from { port = Just (PortId "shared") } } ]
       ports = M.singleton (NodeId "a") [ { id: PortId "shared", side: South, offset: 0.0, label: Nothing } ]
       result = CrossingMin.minimize
-        { iterations: 8, constraints: [], modelOrder: model [ "a", "b", "c" ], ports, chains: [], random: JR.mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty }
+        { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 8, constraints: [], modelOrder: model [ "a", "b", "c" ], ports, chains: [], random: JR.mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty }
         (map (map NodeId) [ [ "a" ], [ "b", "c" ] ])
         edges
       offsets = distributePorts result.portOrder result.layout edges (M.singleton (NodeId "a") (GridSize (40.0 /\ 20.0)))
@@ -147,7 +147,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
       prepared = PortDummies.prepare declared (insertDummies indices edges layers)
       ports = M.union declared (M.fromFoldable (map (\d -> d.node.id /\ d.node.ports) prepared.state.dummies))
       result = CrossingMin.minimize
-        { iterations: 8
+        { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 8
         , constraints: []
         , modelOrder: model names
         , ports
@@ -180,7 +180,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
         { layers: map (map NodeId) [ [ "a", "b" ], [ "c" ] ], edges, chains: [] }
       ports = M.union declared (M.fromFoldable (map (\d -> d.node.id /\ d.node.ports) prepared.state.dummies))
       result = CrossingMin.minimize
-        { iterations: 8
+        { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 8
         , constraints: [ OrderConstraint { before: NodeId "b", after: NodeId "a" } ]
         , modelOrder: model [ "a", "b", "c" ]
         , ports

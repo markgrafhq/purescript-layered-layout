@@ -198,6 +198,9 @@ specialSpacings within spacings hooks =
 
   horizontalSpacing a b
     | hooks.sameEdgeVerticalSegments a b = 0.0
+    -- External port dummies may come as close as they like; they are put
+    -- back at the graph's start or end once compaction is done.
+    | isExternalPort a || isExternalPort b = 0.0
     -- Source-owned end-label cells carry their exact clearance in the
     -- hitbox and must not be treated as independent node rows.
     | isTailLabel a || isTailLabel b = 0.0
@@ -213,6 +216,7 @@ specialSpacings within spacings hooks =
         EdgeEdge -> within.edgeEdge
 
   isTailLabel node = node.kind == Just "tail-label"
+  isExternalPort node = node.kind == Just "external-port"
 
 -- | Pair classification used by the spacings matrix below. Mirrors
 -- | ELK's `nodeTypeSpacingOptionsHorizontal` matrix (BETWEEN_LAYERS

@@ -19,7 +19,6 @@ import Prelude
 
 import Data.Array as A
 import Data.Foldable (foldl)
-import Data.Int (toNumber)
 import Data.List (List(..))
 import Data.Map (Map)
 import Data.Map as M

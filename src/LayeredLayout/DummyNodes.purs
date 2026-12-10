@@ -1,4 +1,4 @@
-module LayeredLayout.DummyNodes (insertDummies, DummyResult, isDummy, isLabelDummy) where
+module LayeredLayout.DummyNodes (insertDummies, DummyResult, isDummy, isLabelDummy, isExternalPort, isInputExternalPort, isExternalLayer) where
 
 import Prelude
 
@@ -66,3 +66,18 @@ isDummy nid = Str.take 3 (un NodeId nid) == "$d:"
 isLabelDummy :: NodeId -> Boolean
 isLabelDummy nid = Str.take 7 (un NodeId nid) == "$label:"
 
+-- | The dummy standing for a compound node's port inside the compound, as
+-- | ELK's EXTERNAL_PORT nodes do. Compound layout creates them.
+isExternalPort :: NodeId -> Boolean
+isExternalPort nid = Str.take 7 (un NodeId nid) == "$xport:"
+
+-- | An external port dummy for a port edges enter the compound through. Its
+-- | id starts "$xport:in:"; the dummies of ports edges leave through start
+-- | "$xport:out:".
+isInputExternalPort :: NodeId -> Boolean
+isInputExternalPort nid = Str.take 10 (un NodeId nid) == "$xport:in:"
+
+-- | A layer of nothing but external port dummies, as the separate first and
+-- | last layers of a compound's inside are.
+isExternalLayer :: Array NodeId -> Boolean
+isExternalLayer layer = not (A.null layer) && A.all isExternalPort layer

@@ -10,8 +10,8 @@
 -- | maps the compacted x-coordinates back onto those inputs.
 -- |
 -- | Only orthogonal edges are supported (markgraf does not route
--- | splines). Comment boxes and external port dummies are not part
--- | of markgraf either, so those branches are dropped.
+-- | splines). Comment boxes are not part of markgraf either, so those
+-- | branches are dropped.
 module LayeredLayout.Compaction.LGraphToCGraphTransformer
   ( CNodeOrigin(..)
   , RoutedEdge
@@ -53,8 +53,9 @@ import LayeredLayout.Compaction.OneD
   )
 import LayeredLayout.Compaction.VerticalSegment (VerticalSegment, compareVS, intersects, joinWith, newVerticalSegment)
 import LayeredLayout.EdgeRouting (scaleFactor)
-import LayeredLayout.DummyNodes (isLabelDummy)
+import LayeredLayout.DummyNodes (isExternalPort, isInputExternalPort, isLabelDummy)
 import Data.Int (toNumber)
+import Data.Number (infinity)
 import LayeredLayout.Graph (Edge, EdgeId, NodeId, Port, PortId, Side(..))
 import LayeredLayout.Grid (GridPos(..), gridX, gridY, sizeH, sizeW)
 import LayeredLayout.Result (Direction(..), EdgePath, NodePlacement) as R
@@ -123,7 +124,7 @@ transformNodes :: Map NodeId NodeId -> Map NodeId (Int /\ Int) -> Array R.NodePl
 transformNodes tailLabelOwners degrees nodes out = foldl placeNode out nodes
   where
   placeNode acc np = do
-    let kind = if M.member np.node tailLabelOwners then Just "tail-label" else if isLabelDummy np.node then Just "label" else Nothing
+    let kind = if M.member np.node tailLabelOwners then Just "tail-label" else if isLabelDummy np.node then Just "label" else if isExternalPort np.node then Just "external-port" else Nothing
     let added = addCNode { origin: Just (NodeOrigin np.node), kind, hitbox: hitboxFor np } acc.cGraph
     let
       ownerGroup = do
@@ -136,7 +137,8 @@ transformNodes tailLabelOwners degrees nodes out = foldl placeNode out nodes
         Just gid -> addCNodeToGroup added.id gid added.graph
         Nothing -> (addCGroup { master: Just added.id, nodes: [ added.id ] } added.graph).graph
     let inc /\ outd = fromMaybe (0 /\ 0) (M.lookup np.node degrees)
-    let lock = nodeLockFor (inc - outd)
+    -- External port dummies are excluded from connection locking.
+    let lock = if isExternalPort np.node then emptyQuadruplet else nodeLockFor (inc - outd)
     acc
       { cGraph = grouped
       , nodeToC = M.insert np.node added.id acc.nodeToC
@@ -542,8 +544,9 @@ applyLayout cg input =
   }
   where
   sf = toNumber scaleFactor
-  nodeXs = collectNodeXs cg
-  nodeDeltas = collectNodeDeltas cg
+  externalXs = externalPortXs cg
+  nodeXs = M.union externalXs (collectNodeXs cg)
+  nodeDeltas = M.union (M.intersectionWith (-) externalXs (collectPreCompactionXs cg)) (collectNodeDeltas cg)
   bendDeltas = collectBendDeltas cg
   edgeEndpoints = M.fromFoldable (input.edges <#> \e -> e.id /\ (e.from.node /\ e.to.node))
 
@@ -595,6 +598,26 @@ collectNodeXs cg = foldl step M.empty (allCNodes cg)
   where
   step m n = case n.origin of
     Just (NodeOrigin nid) -> M.insert nid n.hitbox.x m
+    _ -> m
+
+collectPreCompactionXs :: CGraph CNodeOrigin -> Map NodeId Number
+collectPreCompactionXs cg = foldl step M.empty (allCNodes cg)
+  where
+  step m n = case n.origin of
+    Just (NodeOrigin nid) -> M.insert nid n.hitboxPreCompaction.x m
+    _ -> m
+
+-- | applyExternalPortPositions: external port dummies may have moved, so
+-- | they go back to the very start or end of the compacted graph, the start
+-- | for the ports edges enter through.
+externalPortXs :: CGraph CNodeOrigin -> Map NodeId Number
+externalPortXs cg = foldl step M.empty nodes
+  where
+  nodes = allCNodes cg
+  start = foldl (\acc n -> min acc n.hitbox.x) infinity nodes
+  end = foldl (\acc n -> max acc (n.hitbox.x + n.hitbox.width)) (-infinity) nodes
+  step m n = case n.origin of
+    Just (NodeOrigin nid) | isExternalPort nid -> M.insert nid (if isInputExternalPort nid then start else end - n.hitbox.width) m
     _ -> m
 
 collectNodeDeltas :: CGraph CNodeOrigin -> Map NodeId Number

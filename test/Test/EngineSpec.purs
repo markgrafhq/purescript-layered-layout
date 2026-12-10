@@ -246,7 +246,7 @@ cycleRemovalSpec = describe "LayeredLayout.CycleRemoval" do
     let layers = [ [ NodeId "a" ], [ NodeId "d", NodeId "c", NodeId "b" ] ]
     let edges = [ mkEdge "e1" "a" "b", mkEdge "e2" "a" "c", mkEdge "e3" "a" "d" ]
     let modelOrder = M.fromFoldable [ (NodeId "a" /\ 0), (NodeId "b" /\ 1), (NodeId "c" /\ 2), (NodeId "d" /\ 3) ]
-    let result = _.layout $ CrossingMin.minimize { iterations: 4, constraints: [], modelOrder, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
+    let result = _.layout $ CrossingMin.minimize { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 4, constraints: [], modelOrder, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
     A.index result 1 `shouldEqual` Just [ NodeId "b", NodeId "c", NodeId "d" ]
 
 layerAssignmentSpec :: Spec Unit
@@ -348,7 +348,7 @@ crossingMinSpec = describe "LayeredLayout.CrossingMin" do
   it "preserves all nodes" do
     let layers = [ [ NodeId "a", NodeId "b" ], [ NodeId "c", NodeId "d" ] ]
     let edges = [ mkEdge "e1" "a" "d", mkEdge "e2" "b" "c" ]
-    let result = _.layout $ CrossingMin.minimize { iterations: 4, constraints: [], modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
+    let result = _.layout $ CrossingMin.minimize { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 4, constraints: [], modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
     map A.sort result `shouldEqual` map A.sort layers
 
 coordAssignmentSpec :: Spec Unit
@@ -1023,7 +1023,7 @@ weightedBarycenterSpec = describe "Weighted barycenter" do
     -- c is a dummy, d is real. Real edges should get priority.
     let layers = [ [ NodeId "a", NodeId "b" ], [ NodeId "$d:x:1", NodeId "d" ] ]
     let edges = [ mkEdge "e1" "a" "d", mkEdge "e2" "b" "$d:x:1" ]
-    let result = _.layout $ CrossingMin.minimize { iterations: 4, constraints: [], modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
+    let result = _.layout $ CrossingMin.minimize { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 4, constraints: [], modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
     -- Should uncross: b's dummy edge weighs less, so a->d dominates
     let crossings = countCrossings (fromMaybe [] (A.index result 0)) (fromMaybe [] (A.index result 1)) edges
     crossings `shouldEqual` 0
@@ -1042,7 +1042,7 @@ siftingSpec = describe "Sifting" do
     -- After sifting, should swap to [c, d] => 0 crossings
     let layers = [ [ NodeId "a", NodeId "b" ], [ NodeId "d", NodeId "c" ] ]
     let edges = [ mkEdge "e1" "a" "c", mkEdge "e2" "b" "d" ]
-    let result = _.layout $ CrossingMin.minimize { iterations: 1, constraints: [], modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
+    let result = _.layout $ CrossingMin.minimize { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 1, constraints: [], modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
     let crossings = countCrossings (fromMaybe [] (A.index result 0)) (fromMaybe [] (A.index result 1)) edges
     crossings `shouldEqual` 0
 
@@ -1051,7 +1051,7 @@ siftingSpec = describe "Sifting" do
     let layers = [ [ NodeId "a", NodeId "b" ], [ NodeId "d", NodeId "c" ] ]
     let edges = [ mkEdge "e1" "a" "c", mkEdge "e2" "b" "d" ]
     let constraints = [ OrderConstraint { before: NodeId "d", after: NodeId "c" } ]
-    let result = _.layout $ CrossingMin.minimize { iterations: 4, constraints, modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
+    let result = _.layout $ CrossingMin.minimize { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 4, constraints, modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
     case A.index result 1 of
       Just layer -> case A.elemIndex (NodeId "d") layer /\ A.elemIndex (NodeId "c") layer of
         Just di /\ Just ci -> (di < ci) `shouldSatisfy` identity
@@ -1062,7 +1062,7 @@ siftingSpec = describe "Sifting" do
     -- [a, b, c] -> [f, e, d] with a->d, b->e, c->f => 3 crossings
     let layers = [ [ NodeId "a", NodeId "b", NodeId "c" ], [ NodeId "f", NodeId "e", NodeId "d" ] ]
     let edges = [ mkEdge "e1" "a" "d", mkEdge "e2" "b" "e", mkEdge "e3" "c" "f" ]
-    let result = _.layout $ CrossingMin.minimize { iterations: 4, constraints: [], modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
+    let result = _.layout $ CrossingMin.minimize { greedySwitch: CrossingMin.TwoSidedGreedySwitch, iterations: 4, constraints: [], modelOrder: M.empty, ports: M.empty, chains: [], random: mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty } layers edges
     let crossings = countCrossings (fromMaybe [] (A.index result 0)) (fromMaybe [] (A.index result 1)) edges
     crossings `shouldEqual` 0
 

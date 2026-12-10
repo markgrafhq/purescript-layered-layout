@@ -68,13 +68,17 @@ edgeAwareOrthogonal spacings g0 = do
   let g2 = inflateAll (-spacing) (sweep isLNode (inflateAll spacing g1 isLNode)) isLNode
   let
     nodeSpacing n = inflateBy (if isVS n then spacings.edgeEdge else spacings.nodeNode)
-    minSpacing = case A.uncons (allCNodes g2) of
+    -- External ports are left out: their spacing is zero by construction.
+    minSpacing = case A.uncons (A.filter (not <<< isExternalPort) (allCNodes g2)) of
       Nothing -> 0.0
       Just { head, tail } -> foldl (\acc n -> min acc (nodeSpacing n)) (nodeSpacing head) tail
   inflateGroups (-minSpacing) (sweep (\_ -> true) (inflateGroups minSpacing g2))
 
 isVS :: forall a. CNode a -> Boolean
 isVS n = n.kind == Just "vs"
+
+isExternalPort :: forall a. CNode a -> Boolean
+isExternalPort n = n.kind == Just "external-port"
 
 isLNode :: forall a. CNode a -> Boolean
 isLNode n = not (isVS n)
