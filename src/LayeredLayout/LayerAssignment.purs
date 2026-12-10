@@ -28,8 +28,24 @@ derive instance Eq LayererStrategy
 assignLayers :: Array Constraints -> Array Edge -> Array NodeId -> LayeredGraph
 assignLayers = assignLayersWith LongestPath
 
+-- | Nodes pinned to a separate first or last layer are hidden while the rest
+-- | is layered, then each side gets one layer of its own. A node left without
+-- | edges by the hiding follows the hidden nodes it was connected to into the
+-- | first or last layer. Port of ELK's LayerConstraintPreprocessor and
+-- | LayerConstraintPostprocessor.
 assignLayersWith :: LayererStrategy -> Array Constraints -> Array Edge -> Array NodeId -> LayeredGraph
-assignLayersWith strat constraints edges allNodeIds = do
+assignLayersWith strat constraints edges allNodeIds =
+  if M.isEmpty separate then layerVisible strat constraints edges allNodeIds
+  else withSeparateLayers allNodeIds separate (withEndNodes ends (layerVisible strat constraints visibleEdges visibleIds))
+  where
+  separate = separatePins constraints
+  hidden node = M.member node separate
+  visibleIds = A.filter (not <<< hidden) allNodeIds
+  visibleEdges = A.filter (\e -> not (hidden e.from.node || hidden e.to.node)) edges
+  ends = endConstraints constraints separate edges visibleEdges visibleIds
+
+layerVisible :: LayererStrategy -> Array Constraints -> Array Edge -> Array NodeId -> LayeredGraph
+layerVisible strat constraints edges allNodeIds = do
   let adj = buildAdj edges
   let revAdj = buildRevAdj edges
   let pinned = layerPins constraints
@@ -77,6 +93,77 @@ longestPath adj _revAdj allNodes pinned = applyPins ranks
 
   applyPins r = foldl (\m (node /\ layer) -> M.insert node layer m) r
     (M.toUnfoldable pinned :: Array (NodeId /\ Int))
+
+data Separate = SeparateFirst | SeparateLast
+
+derive instance Eq Separate
+
+data End = AtFirst | AtLast
+
+derive instance Eq End
+
+separatePins :: Array Constraints -> Map NodeId Separate
+separatePins = foldl pin M.empty
+  where
+  pin acc = case _ of
+    LayerConstraint { node, pin: FirstSeparateLayer } -> M.insert node SeparateFirst acc
+    LayerConstraint { node, pin: LastSeparateLayer } -> M.insert node SeparateLast acc
+    _ -> acc
+
+-- | A visible node whose every edge leads to hidden nodes of one side goes to
+-- | the first or last layer, unless it carries a layer constraint already.
+endConstraints :: Array Constraints -> Map NodeId Separate -> Array Edge -> Array Edge -> Array NodeId -> Map NodeId End
+endConstraints constraints separate edges visibleEdges visibleIds = M.fromFoldable (A.mapMaybe endOf visibleIds)
+  where
+  constrained = foldl
+    ( \acc c -> case c of
+        LayerConstraint { node } -> M.insert node unit acc
+        _ -> acc
+    )
+    M.empty
+    constraints
+  connected = foldl (\acc e -> M.insert e.from.node unit (M.insert e.to.node unit acc)) M.empty visibleEdges
+  hiddenSides = foldl addHidden M.empty edges
+  addHidden acc e = case M.lookup e.from.node separate, M.lookup e.to.node separate of
+    Just side, Nothing -> M.insertWith (<>) e.to.node [ side ] acc
+    Nothing, Just side -> M.insertWith (<>) e.from.node [ side ] acc
+    _, _ -> acc
+  endOf node
+    | M.member node constrained || M.member node connected = Nothing
+    | otherwise = case M.lookup node hiddenSides of
+        Just sides | A.all (_ == SeparateFirst) sides -> Just (node /\ AtFirst)
+        Just sides | A.all (_ == SeparateLast) sides -> Just (node /\ AtLast)
+        _ -> Nothing
+
+-- | Move first and last nodes to the ends of the first and last layer, then
+-- | drop the layers left empty.
+withEndNodes :: Map NodeId End -> LayeredGraph -> LayeredGraph
+withEndNodes ends layered =
+  if M.isEmpty ends then layered
+  else fromLayers (A.filter (not <<< A.null) moved)
+  where
+  lastIndex = A.length layered.layers - 1
+  movedNodes = A.concatMap (A.filter (flip M.member ends)) layered.layers
+  stay = map (A.filter (not <<< flip M.member ends)) layered.layers
+  moved = A.mapWithIndex appendEnds stay
+  appendEnds index layer =
+    layer
+      <> (if index == 0 then A.filter (\n -> M.lookup n ends == Just AtFirst) movedNodes else [])
+      <> (if index == lastIndex then A.filter (\n -> M.lookup n ends == Just AtLast) movedNodes else [])
+
+-- | The hidden nodes, in model order, each side in a layer of its own.
+withSeparateLayers :: Array NodeId -> Map NodeId Separate -> LayeredGraph -> LayeredGraph
+withSeparateLayers allNodeIds separate layered = fromLayers (ownLayer SeparateFirst <> layered.layers <> ownLayer SeparateLast)
+  where
+  ownLayer side = case A.filter (\n -> M.lookup n separate == Just side) allNodeIds of
+    [] -> []
+    nodes -> [ nodes ]
+
+fromLayers :: Array (Array NodeId) -> LayeredGraph
+fromLayers layers =
+  { layers
+  , nodeLayer: M.fromFoldable (A.concat (A.mapWithIndex (\index layer -> layer <#> \node -> node /\ index) layers))
+  }
 
 toLayers :: Array NodeId -> Map NodeId Int -> LayeredGraph
 toLayers inputOrder ranks = do

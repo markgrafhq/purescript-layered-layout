@@ -7,13 +7,16 @@ import Data.Map (Map)
 import Data.Map as M
 import Data.Maybe (Maybe(..))
 import Data.Tuple.Nested (type (/\), (/\))
-import LayeredLayout.Graph (NodeId(..))
+import LayeredLayout.Graph (Constraints(..), EdgeId(..), LayerPin(..), NodeId(..))
+import LayeredLayout.LayerAssignment (LayererStrategy(..), assignLayersWith)
 import LayeredLayout.LayerAssignment.NetworkSimplex (networkSimplex)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
 nodeLayeringSpec :: Spec Unit
 nodeLayeringSpec = describe "Node layering" do
+  separateLayers
+
   it "layers and balances each component independently of unrelated layer filling" do
     let leftNodes = [ "a", "b", "d", "e", "f", "g", "h" ]
     let leftEdges = [ "b" /\ "e", "a" /\ "d", "g" /\ "h", "f" /\ "g", "d" /\ "f", "a" /\ "b", "e" /\ "h" ]
@@ -54,6 +57,19 @@ nodeLayeringSpec = describe "Node layering" do
     M.lookup (NodeId "e") ranks `shouldEqual` Just 3
     M.lookup (NodeId "b") ranks `shouldEqual` Just 2
     feasible edges ranks `shouldEqual` true
+
+separateLayers :: Spec Unit
+separateLayers = describe "separate first and last layers" do
+  it "gives nodes pinned to a separate first or last layer a layer of their own" do
+    let layered = assignLayersWith NetworkSimplex pins (edges [ "in" /\ "a", "a" /\ "b", "b" /\ "out", "in" /\ "b" ]) (map NodeId [ "a", "b", "in", "out" ])
+    layered.layers `shouldEqual` map (map NodeId) [ [ "in" ], [ "a" ], [ "b" ], [ "out" ] ]
+
+  it "sends a node left without edges by the hiding to the first or last layer" do
+    let layered = assignLayersWith NetworkSimplex pins (edges [ "a" /\ "b", "b" /\ "c", "c" /\ "out", "lonely" /\ "out" ]) (map NodeId [ "a", "b", "c", "lonely", "in", "out" ])
+    M.lookup (NodeId "lonely") layered.nodeLayer `shouldEqual` M.lookup (NodeId "c") layered.nodeLayer
+  where
+  pins = [ LayerConstraint { node: NodeId "in", pin: FirstSeparateLayer }, LayerConstraint { node: NodeId "out", pin: LastSeparateLayer } ]
+  edges = map \(src /\ tgt) -> { id: EdgeId (src <> tgt), from: { node: NodeId src, port: Nothing }, to: { node: NodeId tgt, port: Nothing }, label: Nothing }
 
 layer :: Array String -> Array (String /\ String) -> Map NodeId Int
 layer nodes edges = networkSimplex (map NodeId nodes)

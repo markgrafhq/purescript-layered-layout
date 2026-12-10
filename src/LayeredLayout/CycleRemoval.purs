@@ -245,4 +245,6 @@ layerHints = foldl go M.empty
     LayerConstraint { node, pin: SpecificLayer n } -> M.insert node n acc
     LayerConstraint { node, pin: FirstLayer } -> M.insert node 0 acc
     LayerConstraint { node, pin: LastLayer } -> M.insert node 99999 acc
+    LayerConstraint { node, pin: FirstSeparateLayer } -> M.insert node 0 acc
+    LayerConstraint { node, pin: LastSeparateLayer } -> M.insert node 99999 acc
     _ -> acc

@@ -233,7 +233,11 @@ instance ReadForeign Justify where
 instance WriteForeign Justify where
   writeImpl = writeEnum
 
-data LayerPin = FirstLayer | LastLayer | SpecificLayer Int
+-- | `FirstSeparateLayer` and `LastSeparateLayer` put a node in a layer of its
+-- | own before every other layer or after every other layer, as ELK's
+-- | FIRST_SEPARATE and LAST_SEPARATE layer constraints do. Compound layout
+-- | pins the dummies of a compound's ports this way.
+data LayerPin = FirstLayer | LastLayer | SpecificLayer Int | FirstSeparateLayer | LastSeparateLayer
 
 derive instance Eq LayerPin
 derive instance Ord LayerPin
@@ -243,6 +247,8 @@ instance Show LayerPin where
   show FirstLayer = "FirstLayer"
   show LastLayer = "LastLayer"
   show (SpecificLayer n) = "(SpecificLayer " <> show n <> ")"
+  show FirstSeparateLayer = "FirstSeparateLayer"
+  show LastSeparateLayer = "LastSeparateLayer"
 
 instance ReadForeign LayerPin where
   readImpl = genericReadForeignTaggedSum Tagged.defaultOptions
