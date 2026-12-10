@@ -261,10 +261,10 @@ assignPorts edges placements portMap chains portOffsets = natural <#> applyTrunk
 
   portToFineGrid :: NodePlacement -> Port -> Number /\ Number
   portToFineGrid placement port = case port.side of
-    North -> (gridX placement.position * sfN + Int.toNumber port.offset * sfN) /\ (gridY placement.position * sfN)
-    South -> (gridX placement.position * sfN + Int.toNumber port.offset * sfN) /\ ((gridY placement.position + sizeH placement.size) * sfN)
-    East -> ((gridX placement.position + sizeW placement.size) * sfN) /\ (gridY placement.position * sfN + Int.toNumber port.offset * sfN)
-    West -> (gridX placement.position * sfN) /\ (gridY placement.position * sfN + Int.toNumber port.offset * sfN)
+    North -> (gridX placement.position * sfN + port.offset * sfN) /\ (gridY placement.position * sfN)
+    South -> (gridX placement.position * sfN + port.offset * sfN) /\ ((gridY placement.position + sizeH placement.size) * sfN)
+    East -> ((gridX placement.position + sizeW placement.size) * sfN) /\ (gridY placement.position * sfN + port.offset * sfN)
+    West -> (gridX placement.position * sfN) /\ (gridY placement.position * sfN + port.offset * sfN)
     where
     sfN = Int.toNumber scaleFactor
 

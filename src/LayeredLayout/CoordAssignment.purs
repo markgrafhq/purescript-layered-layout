@@ -1086,7 +1086,7 @@ horizontalCompactionDiag cfg ni layers sizeMap portMap edgeIndex portOffsets inn
         _, _ -> Nothing
       ports <- M.lookup node portMap
       p <- A.find (\pp -> pp.id == pid) ports
-      Just (Int.toNumber p.offset * Int.toNumber sf)
+      Just (p.offset * Int.toNumber sf)
 
   -- ══════════════════════════════════════════════════════════════════
   --  Post-processing pass (port of SimpleThresholdStrategy.postProcess)
@@ -1329,7 +1329,7 @@ indexEdges portMap fineSizeMap edges portOffsets =
       side = fromMaybe defaultSide (port <#> _.side)
       width = sizeW (fromMaybe (GridSize (1.0 /\ 1.0)) (M.lookup node fineSizeMap))
       offset = case port of
-        Just p -> Int.toNumber p.offset * Int.toNumber sf
+        Just p -> p.offset * Int.toNumber sf
         Nothing -> offsetFor portOffsets e.id side (width / 2.0)
       position = case side of
         West -> 0 /\ offset
@@ -1438,7 +1438,7 @@ insideBlockShift aligned portMap fineSizeMap connectedEdges portOffsets =
 
   explicitPortX :: Edge -> NodeId -> Maybe Number
   explicitPortX e node = endpointPort portMap e node <#> \p ->
-    Int.toNumber p.offset * Int.toNumber sf
+    p.offset * Int.toNumber sf
 
 -- ══════════════════════════════════════════════════════════════════
 --  Class placement (longest path on class graph)

@@ -110,7 +110,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
       first = edge "ab" "a" "b"
       second = edge "ac" "a" "c"
       edges = [ first { from { port = Just (PortId "shared") } }, second { from { port = Just (PortId "shared") } } ]
-      ports = M.singleton (NodeId "a") [ { id: PortId "shared", side: South, offset: 0, label: Nothing } ]
+      ports = M.singleton (NodeId "a") [ { id: PortId "shared", side: South, offset: 0.0, label: Nothing } ]
       result = CrossingMin.minimize
         { iterations: 8, constraints: [], modelOrder: model [ "a", "b", "c" ], ports, chains: [], random: JR.mkRandom 1.0, reversed: S.empty, portDummies: PortDummies.empty }
         (map (map NodeId) [ [ "a" ], [ "b", "c" ] ])
@@ -122,7 +122,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
   it "keeps side-port layout units ordered through branches and a long edge" do
     let
       names = [ "gateway", "auth", "catalog", "risk", "payment", "audit", "notification", "archive" ]
-      port name side = { id: PortId (name <> show side), side, offset: 2, label: Nothing }
+      port name side = { id: PortId (name <> show side), side, offset: 2.0, label: Nothing }
       declared = M.fromFoldable (map (\name -> NodeId name /\ map (port name) [ North, South, East, West ]) names)
       connection a sourceSide b targetSide =
         { id: EdgeId (a <> "-" <> b)
@@ -171,7 +171,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
 
   it "orders whole side-port units when a hard constraint reverses their owners" do
     let
-      port name = { id: PortId name, side: West, offset: 2, label: Nothing }
+      port name = { id: PortId name, side: West, offset: 2.0, label: Nothing }
       declared = M.fromFoldable [ NodeId "a" /\ [ port "pa" ], NodeId "b" /\ [ port "pb" ] ]
       first = edge "ac" "a" "c"
       second = edge "bc" "b" "c"
@@ -198,7 +198,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
 
   it "counts a shared side-port fanout once against a long-edge neighbor" do
     let
-      source = { id: PortId "shared", side: West, offset: 2, label: Nothing }
+      source = { id: PortId "shared", side: West, offset: 2.0, label: Nothing }
       edges = map (\e -> e { from { port = Just source.id } })
         [ edge "ab0" "a" "b", edge "ab1" "a" "b", edge "ab2" "a" "b" ]
       declared = M.singleton (NodeId "a") [ source ]
@@ -215,7 +215,7 @@ nodeOrderingSpec = describe "Physical port and node ordering" do
 
   it "restores a shared side port without retaining its temporary endpoint" do
     let
-      source = { id: PortId "shared", side: East, offset: 2, label: Nothing }
+      source = { id: PortId "shared", side: East, offset: 2.0, label: Nothing }
       edges = map (\e -> e { from { port = Just source.id } }) [ edge "ab" "a" "b", edge "ac" "a" "c" ]
       layers = map (map NodeId) [ [ "a" ], [ "b", "c" ] ]
       split = insertDummies (M.fromFoldable [ NodeId "a" /\ 0, NodeId "b" /\ 1, NodeId "c" /\ 1 ]) edges layers

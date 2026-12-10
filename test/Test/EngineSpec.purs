@@ -504,7 +504,7 @@ pipelineSpec = describe "LayeredLayout (pipeline)" do
     let
       graph =
         { nodes:
-            [ { id: NodeId "a", size: GridSize (2.0 /\ 1.0), ports: [] :: Array { id :: PortId, side :: Side, offset :: Int, label :: Maybe String }, label: Nothing :: Maybe String, shape: Rectangle }
+            [ { id: NodeId "a", size: GridSize (2.0 /\ 1.0), ports: [] :: Array { id :: PortId, side :: Side, offset :: Number, label :: Maybe String }, label: Nothing :: Maybe String, shape: Rectangle }
             , { id: NodeId "b", size: GridSize (2.0 /\ 1.0), ports: [], label: Nothing, shape: Rectangle }
             ]
         , edges: [ mkEdge "e1" "a" "b" ]
@@ -519,7 +519,7 @@ pipelineSpec = describe "LayeredLayout (pipeline)" do
     let
       graph =
         { nodes:
-            [ { id: NodeId "a", size: GridSize (1.0 /\ 1.0), ports: [] :: Array { id :: PortId, side :: Side, offset :: Int, label :: Maybe String }, label: Nothing :: Maybe String, shape: Rectangle }
+            [ { id: NodeId "a", size: GridSize (1.0 /\ 1.0), ports: [] :: Array { id :: PortId, side :: Side, offset :: Number, label :: Maybe String }, label: Nothing :: Maybe String, shape: Rectangle }
             , { id: NodeId "b", size: GridSize (1.0 /\ 1.0), ports: [], label: Nothing, shape: Rectangle }
             , { id: NodeId "c", size: GridSize (1.0 /\ 1.0), ports: [], label: Nothing, shape: Rectangle }
             , { id: NodeId "d", size: GridSize (1.0 /\ 1.0), ports: [], label: Nothing, shape: Rectangle }
@@ -535,7 +535,7 @@ pipelineSpec = describe "LayeredLayout (pipeline)" do
     let
       graph =
         { nodes:
-            [ { id: NodeId "a", size: GridSize (2.0 /\ 1.0), ports: [] :: Array { id :: PortId, side :: Side, offset :: Int, label :: Maybe String }, label: Nothing :: Maybe String, shape: Rectangle }
+            [ { id: NodeId "a", size: GridSize (2.0 /\ 1.0), ports: [] :: Array { id :: PortId, side :: Side, offset :: Number, label :: Maybe String }, label: Nothing :: Maybe String, shape: Rectangle }
             , { id: NodeId "b", size: GridSize (2.0 /\ 1.0), ports: [], label: Nothing, shape: Rectangle }
             ]
         , edges: [ mkEdge "e1" "a" "b" ]
@@ -1149,7 +1149,7 @@ mkTestGraph =
   { nodes:
       [ { id: NodeId "a"
         , size: GridSize (2.0 /\ 1.0)
-        , ports: [ { id: PortId "out", side: East, offset: 0, label: Nothing } ]
+        , ports: [ { id: PortId "out", side: East, offset: 0.0, label: Nothing } ]
         , label: Just "Node A"
         , shape: Rectangle
         }

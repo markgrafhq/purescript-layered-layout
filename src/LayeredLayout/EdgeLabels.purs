@@ -359,7 +359,7 @@ prepareTailCells visual graph labels chains offsets sizes = case tailEntries gra
       port <- find (\candidate -> candidate.id == portId) node.ports
       pure
         { side: port.side
-        , offset: toNumber port.offset * fineScale
+        , offset: port.offset * fineScale
         }
 
     sourcePort edge = portAnchor edge.from

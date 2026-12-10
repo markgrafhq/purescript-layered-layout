@@ -250,8 +250,8 @@ componentLayoutSpec = describe "Independent component layout" do
       graph = chains
         { nodes = chains.nodes <#> \node -> node
             { ports =
-                [ { id: PortId "out", side: East, offset: 2, label: Nothing }
-                , { id: PortId "in", side: West, offset: 3, label: Nothing }
+                [ { id: PortId "out", side: East, offset: 2.0, label: Nothing }
+                , { id: PortId "in", side: West, offset: 3.0, label: Nothing }
                 ]
             }
         , edges = chains.edges <#> \connection -> connection

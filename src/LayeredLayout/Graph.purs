@@ -269,7 +269,7 @@ instance WriteForeign Constraints where
 type Port =
   { id :: PortId
   , side :: Side
-  , offset :: Int
+  , offset :: Number
   , label :: Maybe String
   }
 

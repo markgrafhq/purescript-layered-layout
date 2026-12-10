@@ -79,7 +79,7 @@ prepare declared original = { state, dummies: rewire state (original { layers = 
       add current port =
         let
           id = fresh current.used ("$port:" <> un NodeId node <> ":" <> un PortId port.id)
-          make s = { id: PortId (un NodeId id <> ":" <> show s), side: s, offset: 0, label: Nothing }
+          make s = { id: PortId (un NodeId id <> ":" <> show s), side: s, offset: 0.0, label: Nothing }
           dummy =
             { node: { id, size: GridSize (0.0 /\ 0.0), ports: (if incoming port then [ make North ] else []) <> (if outgoing port then [ make South ] else []), label: Nothing, shape: Rectangle }
             , owner: node
@@ -158,7 +158,7 @@ restore state placements edges paths
         owner <- M.lookup dummy.owner nodes
         placed <- M.lookup node nodes
         let x = 4.0 * (gridX owner.position + if dummy.port.side == East then sizeW owner.size else 0.0)
-        let y = 4.0 * (gridY owner.position + toNumber dummy.port.offset)
+        let y = 4.0 * (gridY owner.position + dummy.port.offset)
         pure { anchor: GridPos (x /\ y), bend: GridPos ((4.0 * gridX placed.position) /\ y) }
       restorePath path = fromMaybe path do
         edge <- M.lookup path.edge byEdge

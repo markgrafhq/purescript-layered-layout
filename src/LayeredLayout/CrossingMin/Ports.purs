@@ -39,7 +39,7 @@ build declared edges = mapWithIndex orderFixed (foldl add M.empty edges)
     if fixed declared node then
       A.sortBy (if side == South then comparing (clockwise node) else flip (comparing (clockwise node))) ps
     else ps
-  clockwise node p = fromMaybe (0 /\ 0) do
+  clockwise node p = fromMaybe (0 /\ 0.0) do
     pid <- p.id
     port <- A.find (\q -> q.id == pid) (fromMaybe [] (M.lookup node declared))
     pure case port.side of

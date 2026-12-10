@@ -134,7 +134,7 @@ cloudOutline box = case A.head circles of
 portMark :: Box -> Port -> String
 portMark box@{ x, y, w } port = element "rect" [ "x" /\ show (px - 3.5), "y" /\ show (py - 3.5), "width" /\ "7", "height" /\ "7", "rx" /\ "1.5", "class" /\ "port" ] ""
   where
-  offset = coarse (Int.toNumber port.offset)
+  offset = coarse port.offset
   (px /\ py) = case port.side of
     North -> (x + offset) /\ outlineY box (x + offset) Top
     South -> (x + offset) /\ outlineY box (x + offset) Bottom

@@ -109,7 +109,7 @@ makeHolder sizes node edges = { size, ports: positioned, loops: restoredLoops }
     { edge: e.id, source: portKey e true, target: portKey e false, size: normalizedSize <$> M.lookup e.id sizes }
   named = node.ports <#> \p ->
     let
-      offset = Int.toNumber p.offset * 4.0
+      offset = p.offset * 4.0
       side = transposeSide p.side
       position = anchor size side offset
     in

@@ -112,15 +112,15 @@ ports =
   { file: "ports"
   , title: "Ports on every side with hyperedge routing"
   , nodes:
-      [ node "mic" "Mic" 6.0 3.0 Rectangle External # withPorts [ "out" /\ South /\ 3 ]
-      , node "file" "File" 6.0 3.0 Document Doc # withPorts [ "out" /\ South /\ 3 ]
-      , node "mixer" "Mixer" 14.0 4.0 Rectangle Plain # withPorts [ "in1" /\ North /\ 3, "in2" /\ North /\ 7, "in3" /\ North /\ 11, "out" /\ South /\ 7 ]
-      , node "osc" "Osc" 6.0 3.0 Rectangle External # withPorts [ "out" /\ South /\ 3 ]
-      , node "split" "Split" 12.0 3.0 Rectangle Plain # withPorts [ "in" /\ North /\ 6, "l" /\ South /\ 3, "r" /\ South /\ 9, "mon" /\ East /\ 1 ]
-      , node "left" "Left" 6.0 3.0 Rectangle Store # withPorts [ "in" /\ North /\ 3 ]
-      , node "right" "Right" 6.0 3.0 Rectangle Store # withPorts [ "in" /\ North /\ 3 ]
-      , node "meter" "Meter" 6.0 3.0 Rectangle Queue # withPorts [ "in" /\ West /\ 1 ]
-      , node "rec" "Recorder" 8.0 4.0 Cylinder Store # withPorts [ "in" /\ North /\ 4 ]
+      [ node "mic" "Mic" 6.0 3.0 Rectangle External # withPorts [ "out" /\ South /\ 3.0 ]
+      , node "file" "File" 6.0 3.0 Document Doc # withPorts [ "out" /\ South /\ 3.0 ]
+      , node "mixer" "Mixer" 14.0 4.0 Rectangle Plain # withPorts [ "in1" /\ North /\ 3.0, "in2" /\ North /\ 7.0, "in3" /\ North /\ 11.0, "out" /\ South /\ 7.0 ]
+      , node "osc" "Osc" 6.0 3.0 Rectangle External # withPorts [ "out" /\ South /\ 3.0 ]
+      , node "split" "Split" 12.0 3.0 Rectangle Plain # withPorts [ "in" /\ North /\ 6.0, "l" /\ South /\ 3.0, "r" /\ South /\ 9.0, "mon" /\ East /\ 1.0 ]
+      , node "left" "Left" 6.0 3.0 Rectangle Store # withPorts [ "in" /\ North /\ 3.0 ]
+      , node "right" "Right" 6.0 3.0 Rectangle Store # withPorts [ "in" /\ North /\ 3.0 ]
+      , node "meter" "Meter" 6.0 3.0 Rectangle Queue # withPorts [ "in" /\ West /\ 1.0 ]
+      , node "rec" "Recorder" 8.0 4.0 Cylinder Store # withPorts [ "in" /\ North /\ 4.0 ]
       ]
   , edges:
       [ portEdge "mic" "out" "mixer" "in1"
@@ -181,7 +181,7 @@ dependencies =
 node :: String -> String -> Number -> Number -> Shape -> Tone -> DemoNode
 node id label w h shape tone = { node: { id: NodeId id, size: GridSize (w /\ h), ports: [], label: Just label, shape }, tone }
 
-withPorts :: Array (String /\ Side /\ Int) -> DemoNode -> DemoNode
+withPorts :: Array (String /\ Side /\ Number) -> DemoNode -> DemoNode
 withPorts specs demoNode = demoNode { node = demoNode.node { ports = specs <#> port } }
   where
   port (id /\ side /\ offset) = { id: PortId id, side, offset, label: Nothing }

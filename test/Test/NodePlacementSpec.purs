@@ -56,7 +56,7 @@ nodePlacementSpec = describe "BK node placement" do
         , (edge "ac2" "a" "c") { to = shared }
         ]
       ports = M.singleton (NodeId "c")
-        [ { id: PortId "shared", side: North, offset: 2, label: Nothing } ]
+        [ { id: PortId "shared", side: North, offset: 2.0, label: Nothing } ]
       offsets = M.fromFoldable
         [ (EdgeId "ab" /\ South) /\ 4.0
         , (EdgeId "ab" /\ North) /\ 8.0
@@ -209,7 +209,7 @@ nodePlacementSpec = describe "BK node placement" do
         , edge "cd" "c" "d"
         ]
       ports = M.singleton (NodeId "b")
-        [ { id: PortId "shared", side: South, offset: 2, label: Nothing } ]
+        [ { id: PortId "shared", side: South, offset: 2.0, label: Nothing } ]
       placed = _.placements $ CoordAssignment.assign (mkRandom 1.0) { nodeGap: 3, layerGap: 2 }
         []
         layers
@@ -418,10 +418,10 @@ nodePlacementSpec = describe "BK node placement" do
         { id: NodeId "owner"
         , size: GridSize (80.0 /\ 40.0)
         , ports:
-            [ { id: PortId "west", side: West, offset: 20, label: Nothing }
-            , { id: PortId "south", side: South, offset: 40, label: Nothing }
-            , { id: PortId "east", side: East, offset: 20, label: Nothing }
-            , { id: PortId "north", side: North, offset: 40, label: Nothing }
+            [ { id: PortId "west", side: West, offset: 20.0, label: Nothing }
+            , { id: PortId "south", side: South, offset: 40.0, label: Nothing }
+            , { id: PortId "east", side: East, offset: 20.0, label: Nothing }
+            , { id: PortId "north", side: North, offset: 40.0, label: Nothing }
             ]
         , label: Nothing
         , shape: Rectangle
